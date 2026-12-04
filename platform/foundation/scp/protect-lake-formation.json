@@ -1,0 +1,58 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "OnlyPlatformAdminChangesLakeSettingsAndTags",
+      "Effect": "Deny",
+      "Action": [
+        "lakeformation:PutDataLakeSettings",
+        "lakeformation:CreateLFTag",
+        "lakeformation:UpdateLFTag",
+        "lakeformation:DeleteLFTag"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": { "aws:PrincipalArn": "arn:aws:iam::*:role/ORG-shared-admin" }
+      }
+    },
+    {
+      "Sid": "OnlyAdminAndDeployRolesClassify",
+      "Effect": "Deny",
+      "Action": [
+        "lakeformation:AddLFTagsToResource",
+        "lakeformation:RemoveLFTagsFromResource"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/ORG-shared-admin",
+            "arn:aws:iam::*:role/ORG-*-deploy"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ProtectMeshlaneRoles",
+      "Effect": "Deny",
+      "Action": [
+        "iam:AttachRolePolicy",
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:PutRolePermissionsBoundary",
+        "iam:PutRolePolicy",
+        "iam:UpdateAssumeRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::*:role/ORG-shared-*",
+        "arn:aws:iam::*:role/ORG-*-deploy"
+      ],
+      "Condition": {
+        "ArnNotLike": { "aws:PrincipalArn": "arn:aws:iam::*:role/ORG-shared-admin" }
+      }
+    }
+  ]
+}

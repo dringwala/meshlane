@@ -1,6 +1,6 @@
 # meshlane architecture proposal
 
-Status: accepted for Phase 0 · Last updated: 2026-11-25
+Status: accepted for Phase 0 · Last updated: 2026-11-29
 
 ## Overview
 
@@ -51,6 +51,7 @@ All decisions are recorded as ADRs in [`adr/`](adr/).
 | [014](adr/014-separate-dev-prod-accounts.md) | Separate dev and prod accounts, including governance and shared platform |
 | [015](adr/015-single-region.md) | Single AWS region in v1 |
 | [016](adr/016-naming-and-tagging.md) | Naming and tagging conventions: short slugs, buckets per product, versioned table names, four required tags |
+| [017](adr/017-per-domain-catalog-and-lf-tags.md) | Glue catalog, LF-tags and grants live in each domain account; no central catalog |
 
 ## Architecture
 
@@ -59,7 +60,7 @@ The mesh runs across three kinds of AWS account: one governance account, one sha
 ```mermaid
 flowchart TB
     subgraph GOV["Governance account"]
-        G1["Lake Formation admin and LF-tag ontology<br/>Business catalog (DataHub adapter)<br/>Access grants as Terraform<br/>OPA policy bundle"]
+        G1["Business catalog (DataHub adapter)<br/>Access grants as Terraform<br/>OPA policy bundle"]
     end
     subgraph PLAT["Shared platform account"]
         P1["GitHub OIDC deploy roles<br/>MWAA environment running product DAGs<br/>Glue Schema Registry<br/>Terraform state and observability"]
@@ -70,7 +71,7 @@ flowchart TB
         WH <-- "reads in place" --> TR
     end
     V["Vendor systems: ERP, WMS, TMS"]
-    GOV <-- "LF-tag grants down;<br/>registration and lineage up" --> DOM
+    GOV <-- "grants applied in the domain;<br/>registration and lineage up" --> DOM
     PLAT -- "deploy infra,<br/>run product DAGs" --> DOM
     V -- "SFTP files and API extracts" --> DOM
 ```
@@ -79,9 +80,9 @@ flowchart TB
 
 | Account | Holds | Owned by |
 | --- | --- | --- |
-| Governance | Central Glue catalog view, Lake Formation admin, LF-tag ontology, business catalog (DataHub), policy bundle | Platform team |
+| Governance | Business catalog (DataHub), access grant code, policy bundle | Platform team |
 | Shared platform | CI deploy roles (GitHub OIDC), MWAA environment, schema registry, observability, Terraform state | Platform team |
-| Domain (one each) | Raw and product S3 buckets, Glue databases, Iceberg tables, streams, APIs, product compute | Domain team |
+| Domain (one each) | Raw and product S3 buckets, Glue databases, Iceberg tables, `classification` LF-tag and grants, streams, APIs, product compute | Domain team (Lake Formation administration: platform team) |
 
 The table describes one environment; dev and prod each have all three kinds. The four-domain example therefore needs twelve accounts.
 
@@ -361,7 +362,7 @@ A table's tier is the highest tier of any of its columns. Restricted columns are
 1. The consumer runs `meshlane subscribe <product>/<port>` or requests it in the catalog.
 2. Public and internal: a workflow in the governance repo applies the LF-tag grant at once and records it.
 3. Confidential and restricted: the workflow opens a pull request assigned to the product owner; merge applies the grant.
-4. Every grant lives in Terraform in the governance repo, so access is auditable and revocable by revert.
+4. Every grant lives in Terraform in the governance repo and is applied in the producer's account ([ADR 017](adr/017-per-domain-catalog-and-lf-tags.md)), so access is auditable and revocable by revert.
 
 ### Starter policies
 
@@ -466,7 +467,7 @@ Templates are extracted in Phase 4 from three working phases, not designed up fr
 
 | Phase | Delivers | Exit gate |
 | --- | --- | --- |
-| 0 · Foundations | ADRs 001–016, extension JSON Schemas, naming and tagging conventions, account baseline modules; spikes on DataHub footprint and ODPS/ODCS validation | WMS example files validate; foundation applies cleanly to three sandbox accounts |
+| 0 · Foundations | ADRs 001–017, extension JSON Schemas, naming and tagging conventions, account baseline modules; spikes on DataHub footprint and ODPS/ODCS validation | WMS example files validate; foundation applies cleanly to three sandbox accounts |
 | 1 · First thin slice | WMS Shipments batch product end to end (SFTP drop, staging, dbt-athena, Iceberg port); MWAA DAG generated from the descriptor; reusable CI with policies and contract tests | A consumer account queries the product through Lake Formation; CI blocks a breaking change |
 | 2 · Mesh behavior | Transportation domain, Order Management ERP pull, Customer Analytics consumer-aligned product; DataHub adapter, subscription workflow, lineage, scorecard v1 | The OTIF product runs on schedule across three domains; example cost measured |
 | 3 · Stream and API ports | Kinesis stream and API port modules, schema registry, AsyncAPI and OpenAPI generation; restricted-field handling outside Lake Formation | Load Tracking serves batch, stream and API ports from one contract |
