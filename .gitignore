@@ -10,8 +10,8 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
-# keep the lock file: provider pins are committed
-!.terraform.lock.hcl
+# Provider lock files are not committed; versions come from required_providers
+.terraform.lock.hcl
 
 # Python (CLI, generators)
 __pycache__/

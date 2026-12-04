@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "docs/spikes/oq-03-odps-odcs-validation"
 ARCHITECTURE_EXAMPLES = ["data-product.yaml", "contracts/shipments.odcs.yaml"]
-SKIP = {".git", ".venv", "venv", "node_modules"}
+SKIP = {".git", ".venv", "venv", "node_modules", ".terraform"}
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^```.*?^```", re.S | re.M)
 
