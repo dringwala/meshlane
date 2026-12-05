@@ -22,6 +22,22 @@ uv run --locked datacontract lint docs/spikes/oq-03-odps-odcs-validation/contrac
 (cd schemas/upstream && shasum -a 256 -c SHA256SUMS)
 ```
 
+For Terraform changes (1.9 or later; CI uses 1.14.3), run formatting, then validate and test each module you touched. No AWS credentials are needed:
+
+```bash
+terraform fmt -recursive -check -diff platform
+```
+
+```bash
+terraform -chdir=platform/foundation/domain init -backend=false
+```
+
+```bash
+terraform -chdir=platform/foundation/domain test
+```
+
+Provider lock files (`.terraform.lock.hcl`) are not committed. Provider versions are set by the `required_providers` constraints, so CI uses the newest provider that satisfies them.
+
 Dependencies are declared in `pyproject.toml` and locked in `uv.lock`. After editing the dependencies, run `uv lock` and commit both files; CI fails if the lock is out of date. To pick up newer versions of locked packages, run `uv lock --upgrade`.
 
 If you change an example file, change the matching YAML block in `docs/architecture.md` too; CI fails if they differ.

@@ -60,7 +60,7 @@ Stream and API resources are named per port, as below.
 | Data bucket (staged and published) | `<org>-<product>-data-<account-id>-<region>-an` |
 | Other shared buckets | `<org>-<purpose>-<account-id>-<region>-an`, purpose at most 20 characters (`tfstate`, `mwaa`) |
 
-Example: `acme-wms-shipments-data-111122223333-ap-southeast-4-an`.
+Example: `acme-wms-shipments-data-111122223333-us-east-2-an`.
 
 Buckets use the [S3 account regional namespace](https://docs.aws.amazon.com/AmazonS3/latest/userguide/gpbucketnamespaces.html): only the owning account can create names with its suffix. The suffix counts toward the 63-character limit, and this is what sets the slug lengths: at 6-character `org`, 20-character `product` and a 14-character region code, a data bucket name is exactly 63.
 
@@ -74,7 +74,19 @@ Prefixes inside the buckets:
 | Raw | `landing/<input-port>/`, `quarantine/<input-port>/` |
 | Data | `staged/<table>/`, `published/<table>/` |
 
-Athena query result locations are left to the foundation module.
+Athena query results go to a shared bucket in each domain account, created by the foundation.
+
+### Foundation roles and keys
+
+| Resource | Name |
+| --- | --- |
+| Admin role Terraform runs as, in every account (you create it) | `<org>-shared-admin` |
+| Grants role (platform and domain accounts) | `<org>-shared-grants` |
+| Lake Formation data access role (domain accounts) | `<org>-shared-lakeformation` |
+| Shared KMS key | `alias/<org>/shared` |
+| Athena query results bucket (domain accounts) | purpose `athena-results` |
+
+`shared` is a reserved product name, so these cannot collide with product resources.
 
 ### Compute, streaming, serving and security
 
@@ -147,11 +159,11 @@ The `meshlane:` prefix is fixed, not derived from `org`, so policies and cost re
 
 ## Worked example
 
-WMS Shipments, `org` = `acme`, region `ap-southeast-4`:
+WMS Shipments, `org` = `acme`, region `us-east-2`:
 
 | Resource | Name |
 | --- | --- |
-| Data bucket | `acme-wms-shipments-data-111122223333-ap-southeast-4-an` |
+| Data bucket | `acme-wms-shipments-data-111122223333-us-east-2-an` |
 | Published table | `warehouse_ops__wms_shipments.shipments_v1` |
 | Stream | `acme-wms-shipments-shipment-events-v1` |
 | Runtime role | `acme-wms-shipments-runtime` |

@@ -64,3 +64,36 @@ jobs:
           for contract in "$EXAMPLES"/contracts/*.odcs.yaml; do
             datacontract lint "$contract"
           done
+
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.14.3"
+          terraform_wrapper: false
+      - name: Check Terraform formatting
+        run: terraform fmt -recursive -check -diff platform
+      # Tests use a mocked provider: no AWS account or credentials.
+      - name: Validate and test the foundation modules
+        run: |
+          terraform -chdir=platform/foundation/modules/labels init -backend=false -input=false
+          terraform -chdir=platform/foundation/modules/labels test
+          for module in governance shared-platform domain; do
+            dir="platform/foundation/$module"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            terraform -chdir="$dir" test
+          done
+      - name: Validate the example roots
+        run: |
+          for dir in platform/foundation/examples/*/; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+      - name: Check the service control policy is valid JSON
+        run: python3 -m json.tool platform/foundation/scp/protect-lake-formation.json > /dev/null
