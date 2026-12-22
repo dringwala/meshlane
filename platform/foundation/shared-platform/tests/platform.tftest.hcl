@@ -40,6 +40,8 @@ variables {
   environment               = "dev"
   domain_account_ids        = ["333333333333"]
   governance_subject_prefix = "repo:acme@1/mesh-governance@2"
+  foundation_subject_prefix = "repo:acme@1/meshlane@4"
+  foundation_account_ids    = ["111111111111", "222222222222", "333333333333"]
   products = [{
     domain                = "warehouse-ops"
     product               = "wms-shipments"
@@ -74,6 +76,18 @@ run "baseline" {
   assert {
     condition     = jsondecode(aws_iam_role.grants[0].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:acme@1/mesh-governance@2:environment:dev"
     error_message = "The grants role must trust only the governance repository."
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role.foundation[0].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:acme@1/meshlane@4:environment:dev"
+    error_message = "The foundation role must trust only the foundation repository and environment."
+  }
+  assert {
+    condition     = join(",", [for s in jsondecode(aws_iam_role_policy.foundation[0].policy).Statement : s.Resource if s.Sid == "AssumeAdminRoles"][0]) == "arn:aws:iam::111111111111:role/acme-shared-admin,arn:aws:iam::222222222222:role/acme-shared-admin,arn:aws:iam::333333333333:role/acme-shared-admin"
+    error_message = "The foundation role may assume only the admin roles of this environment's accounts."
+  }
+  assert {
+    condition     = endswith([for s in jsondecode(aws_iam_role_policy.foundation[0].policy).Statement : s.Resource if s.Sid == "ReadWriteFoundationState"][0], "/platform/foundation/*")
+    error_message = "The foundation role may only touch the foundation's state."
   }
 }
 
@@ -121,4 +135,27 @@ run "accepts_the_older_name_only_format" {
   variables {
     governance_subject_prefix = "repo:acme/mesh-governance"
   }
+}
+
+run "no_foundation_role_without_a_foundation_repository" {
+  command = plan
+
+  variables {
+    foundation_subject_prefix = null
+  }
+
+  assert {
+    condition     = length(aws_iam_role.foundation) == 0
+    error_message = "Expected no foundation role."
+  }
+}
+
+run "foundation_accounts_must_include_this_one" {
+  command = plan
+
+  variables {
+    foundation_account_ids = ["111111111111", "333333333333"]
+  }
+
+  expect_failures = [terraform_data.preconditions]
 }

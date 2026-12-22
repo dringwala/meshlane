@@ -17,3 +17,7 @@ output "deploy_role_arns" {
 output "grants_role_arn" {
   value = one(aws_iam_role.grants[*].arn)
 }
+
+output "foundation_role_arn" {
+  value = one(aws_iam_role.foundation[*].arn)
+}

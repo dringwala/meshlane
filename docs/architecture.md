@@ -52,6 +52,7 @@ All decisions are recorded as ADRs in [`adr/`](adr/).
 | [015](adr/015-single-region.md) | Single AWS region in v1 |
 | [016](adr/016-naming-and-tagging.md) | Naming and tagging conventions: short slugs, buckets per product, versioned table names, four required tags |
 | [017](adr/017-per-domain-catalog-and-lf-tags.md) | Glue catalog, LF-tags and grants live in each domain account; no central catalog |
+| [018](adr/018-foundation-deployment-pipeline.md) | A GitHub Actions workflow applies the account baselines, assuming the admin role in each account |
 
 ## Architecture
 
@@ -467,7 +468,7 @@ Templates are extracted in Phase 4 from three working phases, not designed up fr
 
 | Phase | Delivers | Exit gate |
 | --- | --- | --- |
-| 0 · Foundations | ADRs 001–017, extension JSON Schemas, naming and tagging conventions, account baseline modules; spikes on DataHub footprint and ODPS/ODCS validation | WMS example files validate; foundation applies cleanly to three sandbox accounts |
+| 0 · Foundations | ADRs 001–018, extension JSON Schemas, naming and tagging conventions, account baseline modules; spikes on DataHub footprint and ODPS/ODCS validation | WMS example files validate; foundation applies cleanly to three sandbox accounts |
 | 1 · First thin slice | WMS Shipments batch product end to end (SFTP drop, staging, dbt-athena, Iceberg port); MWAA DAG generated from the descriptor; reusable CI with policies and contract tests | A consumer account queries the product through Lake Formation; CI blocks a breaking change |
 | 2 · Mesh behavior | Transportation domain, Order Management ERP pull, Customer Analytics consumer-aligned product; DataHub adapter, subscription workflow, lineage, scorecard v1 | The OTIF product runs on schedule across three domains; example cost measured |
 | 3 · Stream and API ports | Kinesis stream and API port modules, schema registry, AsyncAPI and OpenAPI generation; restricted-field handling outside Lake Formation | Load Tracking serves batch, stream and API ports from one contract |

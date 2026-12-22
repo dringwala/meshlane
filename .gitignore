@@ -12,6 +12,10 @@ override.tf.json
 terraform.rc
 # Provider lock files are not committed; versions come from required_providers
 .terraform.lock.hcl
+# Real configurations hold account IDs; only the example is committed
+*.tfvars
+*.tfvars.json
+!example.tfvars.json
 
 # Python (CLI, generators)
 __pycache__/

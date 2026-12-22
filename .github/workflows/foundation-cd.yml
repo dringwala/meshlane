@@ -1,0 +1,88 @@
+# Deploys the foundation baselines (platform/foundation) to one environment's
+# accounts (ADR 018). Off until the repository variable FOUNDATION_CD_ENABLED
+# is "true". Setup: platform/foundation/README.md#deploy-with-the-pipeline.
+name: foundation-cd
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - platform/foundation/**
+      - .github/workflows/foundation-cd.yml
+      - .github/scripts/foundation-deploy.sh
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment, which holds the configuration
+        type: choice
+        options: [dev, prod]
+        default: dev
+      apply:
+        description: Apply after planning. Off, the run only plans.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Never cancel a run that may be applying.
+concurrency:
+  group: foundation-cd-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ (github.event_name == 'push' || inputs.apply) && 'apply' || 'plan' }} ${{ inputs.environment || 'dev' }}
+    if: vars.FOUNDATION_CD_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # A merge to main applies to dev. Prod is applied only by a manual run, and
+    # its environment should require reviewers.
+    environment: ${{ inputs.environment || 'dev' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ACTION: ${{ (github.event_name == 'push' || inputs.apply) && 'apply' || 'plan' }}
+      ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.14.3"
+          terraform_wrapper: false
+      - name: Read the environment's configuration
+        env:
+          # A secret, not a variable: the log of a step shows its plain
+          # environment values, and this repository's logs are public.
+          FOUNDATION_CONFIG: ${{ secrets.FOUNDATION_CONFIG }}
+        run: |
+          if [ -z "$FOUNDATION_CONFIG" ]; then
+            echo "::error::Set the FOUNDATION_CONFIG secret on the $ENVIRONMENT environment."
+            exit 1
+          fi
+          config="$RUNNER_TEMP/foundation.tfvars.json"
+          printf '%s' "$FOUNDATION_CONFIG" > "$config"
+          # Secrets are masked only as a whole: mask each account ID too.
+          for id in $(jq -r '[.. | .account_id? // empty] | unique[]' "$config"); do
+            echo "::add-mask::$id"
+          done
+          if [ "$(jq -r .config.environment "$config")" != "$ENVIRONMENT" ]; then
+            echo "::error::FOUNDATION_CONFIG on the $ENVIRONMENT environment describes another environment."
+            exit 1
+          fi
+          org=$(jq -er .config.org "$config")
+          platform_account=$(jq -er .config.platform.account_id "$config")
+          {
+            echo "FOUNDATION_CONFIG_FILE=$config"
+            echo "FOUNDATION_REGION=$(jq -er .config.region "$config")"
+            echo "FOUNDATION_ROLE=arn:aws:iam::$platform_account:role/$org-shared-foundation-deploy"
+          } >> "$GITHUB_ENV"
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ env.FOUNDATION_ROLE }}
+          role-session-name: foundation-cd-${{ github.run_id }}
+          aws-region: ${{ env.FOUNDATION_REGION }}
+      - name: Terraform ${{ env.ACTION }}
+        run: .github/scripts/foundation-deploy.sh "$ACTION" "$FOUNDATION_CONFIG_FILE"

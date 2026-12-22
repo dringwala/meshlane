@@ -81,19 +81,21 @@ jobs:
       # Tests use a mocked provider: no AWS account or credentials.
       - name: Validate and test the foundation modules
         run: |
-          terraform -chdir=platform/foundation/modules/labels init -backend=false -input=false
-          terraform -chdir=platform/foundation/modules/labels test
-          for module in governance shared-platform domain; do
+          for module in modules/labels modules/foundation-config governance shared-platform domain; do
             dir="platform/foundation/$module"
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate
             terraform -chdir="$dir" test
           done
-      - name: Validate the example roots
+      # Plans each root with the example configuration, still mocked.
+      - name: Validate and test the foundation roots
         run: |
-          for dir in platform/foundation/examples/*/; do
+          for dir in platform/foundation/roots/*/; do
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate
+            terraform -chdir="$dir" test
           done
       - name: Check the service control policy is valid JSON
         run: python3 -m json.tool platform/foundation/scp/protect-lake-formation.json > /dev/null
+      - name: Check the deploy script
+        run: shellcheck .github/scripts/*.sh

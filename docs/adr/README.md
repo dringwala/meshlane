@@ -19,5 +19,6 @@
 | [015](015-single-region.md) | Single AWS region in v1 | Accepted |
 | [016](016-naming-and-tagging.md) | Naming and tagging conventions | Accepted |
 | [017](017-per-domain-catalog-and-lf-tags.md) | Glue catalog and LF-tags live in each domain account | Accepted |
+| [018](018-foundation-deployment-pipeline.md) | GitHub Actions deploys the foundation, as the admin role in each account | Accepted |
 
 New ADRs use the next number and the same Context / Decision / Consequences sections.

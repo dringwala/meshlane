@@ -82,11 +82,14 @@ Athena query results go to a shared bucket in each domain account, created by th
 | --- | --- |
 | Admin role Terraform runs as, in every account (you create it) | `<org>-shared-admin` |
 | Grants role (platform and domain accounts) | `<org>-shared-grants` |
+| Foundation deploy role (platform account) | `<org>-shared-foundation-deploy` |
 | Lake Formation data access role (domain accounts) | `<org>-shared-lakeformation` |
 | Shared KMS key | `alias/<org>/shared` |
 | Athena query results bucket (domain accounts) | purpose `athena-results` |
 
 `shared` is a reserved product name, so these cannot collide with product resources.
+
+The foundation's own state is under `platform/foundation/` in the state bucket: `shared-platform/terraform.tfstate`, `governance/terraform.tfstate` and `domain/<domain>/terraform.tfstate`. `platform` is a reserved domain name, so no product's state key starts with it.
 
 ### Compute, streaming, serving and security
 
