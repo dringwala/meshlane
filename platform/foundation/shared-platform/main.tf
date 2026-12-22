@@ -17,7 +17,12 @@ locals {
       role_name = "${var.org}-${p.domain}-${p.product}-deploy"
     })
   }
-  grants_role_name = "${var.org}-shared-grants"
+  grants_role_name     = "${var.org}-shared-grants"
+  foundation_role_name = "${var.org}-shared-foundation-deploy"
+
+  # "platform" is a reserved domain name, so no product's state key starts
+  # with it (ADR 016).
+  foundation_state_prefix = "platform/foundation"
 }
 
 resource "terraform_data" "preconditions" {
@@ -33,6 +38,12 @@ resource "terraform_data" "preconditions" {
     precondition {
       condition     = var.create_oidc_provider || var.existing_oidc_provider_arn != null
       error_message = "Set existing_oidc_provider_arn when create_oidc_provider is false."
+    }
+    precondition {
+      # The pipeline applies this baseline too; without its own account it
+      # could not update it.
+      condition     = var.foundation_subject_prefix == null || contains(var.foundation_account_ids, local.account_id)
+      error_message = "foundation_account_ids must include this account when foundation_subject_prefix is set."
     }
   }
 }
@@ -208,5 +219,70 @@ resource "aws_iam_role_policy" "grants" {
         },
       ],
     )
+  })
+}
+
+# ------------------------------------------------------------ Foundation deploys
+
+# The pipeline that applies these baselines (ADR 018). Apart from its own state
+# it has no permissions: it assumes the admin role in each account, whose trust
+# policy must allow it. Like the other roles, it trusts one repository and one
+# GitHub environment, so restrict that environment to the main branch.
+resource "aws_iam_role" "foundation" {
+  count = var.foundation_subject_prefix == null ? 0 : 1
+
+  name = local.foundation_role_name
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = local.oidc_arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "${local.oidc_host}:aud" = "sts.amazonaws.com"
+          "${local.oidc_host}:sub" = "${var.foundation_subject_prefix}:environment:${var.environment}"
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "foundation" {
+  count = var.foundation_subject_prefix == null ? 0 : 1
+
+  name = "foundation"
+  role = aws_iam_role.foundation[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "AssumeAdminRoles"
+        Effect   = "Allow"
+        Action   = "sts:AssumeRole"
+        Resource = [for id in sort(tolist(var.foundation_account_ids)) : "arn:${local.partition}:iam::${id}:role/${var.org}-shared-admin"]
+      },
+      {
+        Sid       = "ListFoundationState"
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = module.state.arn
+        Condition = { StringLike = { "s3:prefix" = "${local.foundation_state_prefix}/*" } }
+      },
+      {
+        Sid      = "ReadWriteFoundationState"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        Resource = "${module.state.arn}/${local.foundation_state_prefix}/*"
+      },
+      {
+        Sid      = "UseStateKey"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:GenerateDataKey"]
+        Resource = aws_kms_key.shared.arn
+      },
+    ]
   })
 }

@@ -80,6 +80,28 @@ variable "domain_account_ids" {
   }
 }
 
+variable "foundation_subject_prefix" {
+  description = "OIDC subject prefix of the repository whose pipeline applies these baselines (ADR 018). Null creates no foundation deploy role."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.foundation_subject_prefix == null || can(regex("^repo:[A-Za-z0-9_.-]+(@[0-9]+)?/[A-Za-z0-9_.-]+(@[0-9]+)?$", var.foundation_subject_prefix))
+    error_message = "foundation_subject_prefix must look like repo:owner/name or repo:owner@123/name@456."
+  }
+}
+
+variable "foundation_account_ids" {
+  description = "Every account of this environment that the foundation pipeline deploys to, this one included."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for id in var.foundation_account_ids : can(regex("^[0-9]{12}$", id))])
+    error_message = "foundation_account_ids must be 12 digits each."
+  }
+}
+
 variable "create_oidc_provider" {
   type    = bool
   default = true
